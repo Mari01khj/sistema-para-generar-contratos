@@ -6,7 +6,8 @@
 $estados   = \App\Models\ContratosModel::ESTADOS;
 $estado    = $contrato['estado'];
 [$etiquetaEstado, $colorEstado] = $estados[$estado] ?? [$estado, 'secondary'];
-$esAdmin   = (int) session()->get('rol_id') === 1;
+helper('permisos');
+$puedeReabrir = puede('contratos_reabrir');
 $bloqueado = $estado === 'finalizado';
 ?>
 
@@ -43,7 +44,7 @@ $bloqueado = $estado === 'finalizado';
                     <i class="fas fa-file-download"></i> Contrato final
                 </a>
             <?php endif; ?>
-            <?php if ($esAdmin): ?>
+            <?php if ($puedeReabrir): ?>
                 <form method="POST" action="<?= site_url('contratos/' . $contrato['id'] . '/reabrir') ?>" class="d-inline"
                     data-confirmar="El contrato volverá a quedar en corrección y se podrá editar de nuevo."
                     data-confirmar-titulo="¿Reabrir contrato?" data-confirmar-boton="Reabrir">

@@ -204,6 +204,12 @@
 
     <script>
         // confirmar('mensaje', {titulo, aceptar}) -> Promise<boolean>. Formularios: data-confirmar="mensaje".
+        window.escaparHtml = function (valor) {
+            return String(valor ?? '').replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        };
+
         window.confirmar = function (mensaje, opciones) {
             const o = Object.assign({ titulo: '¿Eliminar registro?', aceptar: 'Eliminar' }, opciones || {});
             return new Promise(function (resolver) {
@@ -281,7 +287,7 @@
             toastEl.innerHTML = `
                 <div class="d-flex">
                     <div class="toast-body">
-                        <i class="fas ${icono} mr-2"></i>${mensaje}
+                        <i class="fas ${icono} mr-2"></i>${escaparHtml(mensaje)}
                     </div>
                     <button type="button" class="close mr-2 m-auto text-white" data-dismiss="toast" aria-label="Cerrar">
                         <span aria-hidden="true">&times;</span>

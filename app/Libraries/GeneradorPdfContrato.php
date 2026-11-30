@@ -6,7 +6,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory as SpreadsheetIOFactory;
 use PhpOffice\PhpWord\TemplateProcessor;
 
 use RuntimeException;
-// Llena el machote (.docx/.xlsx) con los valores reales
+// Llena el machote con los valores reales
 class GeneradorPdfContrato
 {
     private function datosFijos(array $contrato): array
@@ -432,6 +432,8 @@ class GeneradorPdfContrato
             return;
         }
 
+         
+    
         $xml = $zip->getFromName('word/document.xml');
         if ($xml !== false) {
             $xmlLimpio = preg_replace('/ w14:(paraId|textId)="[0-9A-Fa-f]+"/', '', $xml);

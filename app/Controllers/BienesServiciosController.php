@@ -37,7 +37,10 @@ class BienesServiciosController extends BaseController
     }
 
     /**
-   *tabla con los bienes
+     * Para la tabla de la pantalla de consulta: por página, con filtro de
+     * texto y/o categoría. Con 3,039 filas, mandarlas todas de un jalón al
+     * navegador (como sí hacen los demás catálogos, mucho más chicos) lo
+     * haría sentir lento, por eso aquí SÍ se pagina en el servidor.
      */
     public function listar()
     {
@@ -74,7 +77,9 @@ class BienesServiciosController extends BaseController
     }
 
     /**
-     * Autocompletar conforme con lo que escribe el usuario
+     * Autocompletar al capturar una partida de un contrato: unos cuantos
+     * resultados (no todo el catálogo) que coincidan con lo que el
+     * operador ya escribió.
      */
     public function buscar()
     {
@@ -84,7 +89,14 @@ class BienesServiciosController extends BaseController
             return $this->response->setJSON([]);
         }
 
-        return $this->response->setJSON($this->catalogoModel->buscar($texto));
+        $categoria = trim((string) $this->request->getGet('categoria'));
+
+        return $this->response->setJSON($this->catalogoModel->buscar($texto, 20, $categoria));
+    }
+
+    public function categorias()
+    {
+        return $this->response->setJSON($this->catalogoModel->categoriasActivas());
     }
 
     public function create()

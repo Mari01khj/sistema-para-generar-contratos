@@ -16,7 +16,8 @@
                 <thead>
                     <tr>
                         <th>ID</th>
-                        <th>Rol asignado</th>
+                        <th>Rol</th>
+                        <th>Permisos</th>
                         <th>Nombre</th>
                         <th>Correo</th>
                         <th>Estado</th>
@@ -43,8 +44,11 @@
             <div class="modal-body">
                 <form id="formUsuario">
                     <div class="form-group">
-                        <label>Rol asignado 1=Administrador, 2=Operador</label>
-                        <input type="text" class="form-control" id="rol_id" required>
+                        <label>Rol</label>
+                        <select class="form-control" id="rol_id" required>
+                            <option value="2">Operador</option>
+                            <option value="1">Administrador</option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label>Nombre</label>
@@ -57,7 +61,8 @@
                     <div class="form-group">
                         <label>Contraseña</label>
                         <input type="password" class="form-control" id="password_hash" required>
-                    </div>     
+                    </div>
+                    <?= view('catalogos/_permisos', ['pre' => 'nuevo_', 'permisos' => $permisos]) ?>
                 </form>
 
                 <div id="alertaError" class="alert alert-danger d-none mt-3"></div>
@@ -87,16 +92,21 @@
                         <input type="text" class="form-control" id="edit_nombre" required>
                     </div>
                     <div class="form-group">
-                        <label>Rol asignado 1=Administrador, 2=Operador</label>
-                        <input type="text" class="form-control" id="edit_rol_id" required>
+                        <label>Rol</label>
+                        <select class="form-control" id="edit_rol_id" required>
+                            <option value="2">Operador</option>
+                            <option value="1">Administrador</option>
+                        </select>
+                    </div>
                     <div class="form-group">
                         <label>Correo</label>
                         <input type="text" class="form-control" id="edit_correo" required>
                     </div>
                     <div class="form-group">
-                        <label>Contraseña</label>
-                        <input type="password" class="form-control" id="edit_password_hash" required>
-                    </div>     
+                        <label>Nueva contraseña <small class="text-muted">(vacío = no cambiar)</small></label>
+                        <input type="password" class="form-control" id="edit_password_hash" autocomplete="new-password">
+                    </div>
+                    <?= view('catalogos/_permisos', ['pre' => 'edit_', 'permisos' => $permisos]) ?>
                 </form>
 
                 <div id="alertaErrorEdit" class="alert alert-danger d-none mt-3"></div>
@@ -135,21 +145,25 @@ function cargarUsuarios() {
                 ? '<span class="badge badge-success">Activo</span>' 
                 : '<span class="badge badge-danger">Inactivo</span>';
                 
-      
-            tbody.innerHTML += `
-                <tr>
-                    <td>${usuario.id}</td>
-                    <td>${usuario.rol_id}</td>
-                    <td>${usuario.nombre}</td>
-                    <td>${usuario.correo}</td>
-                    <td>${estado}</td>
-                    <td>
-                        <button class="btn btn-primary" onclick="editarUsuario(${usuario.id}, '${usuario.nombre}', '${usuario.correo}', 
-                        '${usuario.password_hash}')" btn-sm"><i class="fas fa-edit"></i></button>
-                        <button class="btn btn-danger" onclick="eliminarUsuario(${usuario.id})" btn-sm"><i class="fas fa-trash"></i></button>
-                    </td>
-                </tr>
+
+            const fila = document.createElement('tr');
+            fila.innerHTML = `
+                <td>${escaparHtml(usuario.id)}</td>
+                <td>${usuario.rol_id == 1 ? 'Administrador' : 'Operador'}</td>
+                <td>${resumenPermisos(usuario)}</td>
+                <td>${escaparHtml(usuario.nombre)}</td>
+                <td>${escaparHtml(usuario.correo)}</td>
+                <td>${estado}</td>
+                <td>
+                    <button type="button" class="btn btn-primary btn-sm btnEditarUsuario"><i class="fas fa-edit"></i></button>
+                    <button type="button" class="btn btn-danger btn-sm btnEliminarUsuario"><i class="fas fa-trash"></i></button>
+                </td>
             `;
+            fila.querySelector('.btnEditarUsuario').addEventListener('click', () => {
+                editarUsuario(usuario);
+            });
+            fila.querySelector('.btnEliminarUsuario').addEventListener('click', () => eliminarUsuario(usuario.id));
+            tbody.appendChild(fila);
         });
 
         TablaDatos.activar('#tablaUsuarios');
@@ -162,7 +176,8 @@ function guardarUsuario() {
         rol_id: document.getElementById('rol_id').value,
         nombre: document.getElementById('nombre').value,
         correo: document.getElementById('correo').value,
-        password_hash: document.getElementById('password_hash').value
+        password_hash: document.getElementById('password_hash').value,
+        permisos: permisosMarcados('nuevo_')
     };
 
     let btnGuardar = document.getElementById('btnGuardar');
@@ -181,13 +196,14 @@ function guardarUsuario() {
         if (data.status === 201) {
             $('#modalNuevoUsuario').modal('hide');
             document.getElementById('formUsuario').reset();
+            alternarPermisos('nuevo_');
             document.getElementById('alertaError').classList.add('d-none');
             
             cargarUsuarios(); 
-            alert(data.message); 
+            mostrarToast(data.message, 'success');
         } else {
             let divError = document.getElementById('alertaError');
-            divError.innerHTML = data.message;
+            divError.textContent = data.message;
             divError.classList.remove('d-none');
         }
     })
@@ -214,28 +230,64 @@ async function eliminarUsuario(id)
         .then(data => {
             if (data.status === 200) 
             {
-                alert(data.message);
-                cargarUsuarios(); 
+                mostrarToast(data.message, 'success');
+                cargarUsuarios();
             } 
             else 
             {
-                alert("Error: " + data.message);
+                mostrarToast("Error: " + data.message, 'danger');
             }
         })
         .catch(error => console.error("Error al eliminar:", error));
     }
 }
-function editarUsuario(id, nombre, correo, password_hash) {
-    document.getElementById('edit_id').value = id;
-    document.getElementById('edit_nombre').value = nombre;
-    document.getElementById('edit_rol_id').value = document.getElementById('rol_id').value; 
-    document.getElementById('edit_correo').value = correo;
-    document.getElementById('edit_password_hash').value = password_hash;
-    
+function editarUsuario(usuario) {
+    document.getElementById('edit_id').value = usuario.id;
+    document.getElementById('edit_nombre').value = usuario.nombre;
+    document.getElementById('edit_rol_id').value = usuario.rol_id;
+    document.getElementById('edit_correo').value = usuario.correo;
+    document.getElementById('edit_password_hash').value = '';
+    marcarPermisos('edit_', usuario.permisos || []);
+    alternarPermisos('edit_');
+
     document.getElementById('alertaErrorEdit').classList.add('d-none');
 
     $('#modalEditarUsuario').modal('show');
 }
+
+function resumenPermisos(usuario) {
+    if (usuario.rol_id == 1) return '<span class="badge badge-primary">Acceso total</span>';
+    const n = (usuario.permisos || []).length;
+    return n ? `<span class="badge badge-info">${n} permiso${n > 1 ? 's' : ''}</span>` : '<span class="text-muted">Solo contratos</span>';
+}
+
+function permisosMarcados(pre) {
+    return Array.from(document.querySelectorAll('.permiso-' + pre + ':checked')).map(c => c.value);
+}
+
+function marcarPermisos(pre, lista) {
+    document.querySelectorAll('.permiso-' + pre).forEach(c => { c.checked = lista.includes(c.value); });
+    sincronizarTodos(pre);
+}
+
+function sincronizarTodos(pre) {
+    const cats = Array.from(document.querySelectorAll('.permiso-' + pre + '[data-grupo="catalogos"]'));
+    document.getElementById(pre + 'todosCatalogos').checked = cats.length > 0 && cats.every(c => c.checked);
+}
+
+function alternarPermisos(pre) {
+    const rol = document.getElementById(pre === 'nuevo_' ? 'rol_id' : 'edit_rol_id').value;
+    document.getElementById(pre + 'bloquePermisos').style.display = rol == 1 ? 'none' : '';
+}
+
+['nuevo_', 'edit_'].forEach(pre => {
+    document.getElementById(pre + 'todosCatalogos').addEventListener('change', function () {
+        document.querySelectorAll('.permiso-' + pre + '[data-grupo="catalogos"]').forEach(c => { c.checked = this.checked; });
+    });
+    document.querySelectorAll('.permiso-' + pre).forEach(c => c.addEventListener('change', () => sincronizarTodos(pre)));
+    document.getElementById(pre === 'nuevo_' ? 'rol_id' : 'edit_rol_id').addEventListener('change', () => alternarPermisos(pre));
+    alternarPermisos(pre);
+});
 
 // fech
 document.getElementById('btnActualizar').addEventListener('click', function() 
@@ -247,7 +299,8 @@ document.getElementById('btnActualizar').addEventListener('click', function()
         nombre: document.getElementById('edit_nombre').value,
         rol_id: document.getElementById('edit_rol_id').value,
         correo: document.getElementById('edit_correo').value,
-        password_hash: document.getElementById('edit_password_hash').value
+        password_hash: document.getElementById('edit_password_hash').value,
+        permisos: permisosMarcados('edit_')
     };
 
     let btnActualizar = document.getElementById('btnActualizar');
@@ -269,13 +322,13 @@ document.getElementById('btnActualizar').addEventListener('click', function()
         if (data.status === 200) 
         {
             $('#modalEditarUsuario').modal('hide');
-            cargarUsuarios(); 
-            alert(data.message);
+            cargarUsuarios();
+            mostrarToast(data.message, 'success');
         } 
         else 
         {
             let divError = document.getElementById('alertaErrorEdit');
-            divError.innerHTML = data.message || "Error de validación.";
+            divError.textContent = data.message || "Error de validación.";
             divError.classList.remove('d-none');
         }
     })

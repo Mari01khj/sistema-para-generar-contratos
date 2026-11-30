@@ -35,6 +35,7 @@ class Filters extends BaseFilters
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
         'roleFilter'    => \App\Filters\RoleFilter::class,
+        'permiso'       => \App\Filters\PermisoFilter::class,
         'authFilter'    => \App\Filters\AuthFilter::class
     ];
 

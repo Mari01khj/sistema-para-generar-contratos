@@ -17,37 +17,66 @@ class UserController extends BaseController
     public function index()
     {
         return view('catalogos/UsuariosView', [
-            'titulo' => 'Catálogo de Usuarios'
+            'titulo'   => 'Catálogo de Usuarios',
+            'permisos' => UserModel::PERMISOS,
         ]);
     }
 
     public function listar()
     {
-        $usuarios = $this->userModel->findAll();
+        $usuarios = $this->userModel
+            ->select('id, rol_id, nombre, correo, activo, permisos')
+            ->findAll();
+
+        foreach ($usuarios as &$usuario) {
+            $usuario['permisos'] = UserModel::decodificarPermisos($usuario['permisos'] ?? null);
+        }
+
         return $this->response->setJSON($usuarios);
     }
 
-
-//METODO PARA CREAR UN NUEVO USUARIO
-public function create()
+    private function datosPermitidos(array $entrada): array
     {
-        $data = $this->request->getJSON(true) ?? $this->request->getPost();
+        $datos = array_intersect_key($entrada, array_flip(['rol_id', 'nombre', 'correo', 'password_hash', 'activo']));
 
-        if (empty($data)) 
-        {
+        if (array_key_exists('password_hash', $datos) && trim((string) $datos['password_hash']) === '') {
+            unset($datos['password_hash']);
+        }
+
+        if (isset($datos['rol_id'])) {
+            $datos['rol_id'] = (int) $datos['rol_id'];
+        }
+
+        if (array_key_exists('rol_id', $datos) || array_key_exists('permisos', $entrada)) {
+            $esAdmin = isset($datos['rol_id']) && $datos['rol_id'] === 1;
+            $datos['permisos'] = $esAdmin ? null : UserModel::codificarPermisos($entrada['permisos'] ?? []);
+        }
+
+        return $datos;
+    }
+
+    public function create()
+    {
+        $entrada = $this->request->getJSON(true) ?? $this->request->getPost();
+
+        if (empty($entrada)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 400,
                 'message' => 'No se recibieron datos.'
             ]);
         }
 
-        if (!isset($data['activo'])) 
-        {
-            $data['activo'] = 1;
+        $data = $this->datosPermitidos($entrada);
+        $data['activo'] = $data['activo'] ?? 1;
+
+        if (! in_array($data['rol_id'] ?? 0, [1, 2], true) || empty($data['password_hash'])) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 400,
+                'message' => 'Indique un rol válido (1 o 2) y una contraseña.'
+            ]);
         }
 
-        if ($this->userModel->insert($data)) 
-        {
+        if ($this->userModel->insert($data)) {
             return $this->response->setStatusCode(201)->setJSON([
                 'status'  => 201,
                 'message' => 'Usuario registrado correctamente',
@@ -56,45 +85,59 @@ public function create()
         }
 
         return $this->response->setStatusCode(400)->setJSON([
-            'status' => 400,
-            'errors' => $this->userModel->errors()
+            'status'  => 400,
+            'message' => implode(' ', $this->userModel->errors()) ?: 'No se pudo registrar el usuario.',
+            'errors'  => $this->userModel->errors()
         ]);
     }
-//METODO PARA ACTUALIZAR 
-public function update($id = null)
+
+    public function update($id = null)
     {
-        if ($id === null || !$this->userModel->find($id)) 
-        {
+        if ($id === null || ! $this->userModel->find($id)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'status'  => 404,
                 'message' => 'Usuario no encontrado.'
             ]);
         }
 
-        $data = $this->request->getJSON(true);
+        $entrada = $this->request->getJSON(true);
 
-        if (empty($data)) 
-        {
+        if (empty($entrada)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 400,
                 'message' => 'No se enviaron datos para actualizar.'
             ]);
         }
 
-        if ($this->userModel->update($id, $data)) 
-        {
+        $data = $this->datosPermitidos($entrada);
+
+        if (isset($data['rol_id']) && ! in_array($data['rol_id'], [1, 2], true)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 400,
+                'message' => 'Rol no válido.'
+            ]);
+        }
+
+        if ((int) $id === (int) session()->get('usuario_id') && isset($data['rol_id']) && $data['rol_id'] !== 1) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 400,
+                'message' => 'No puede quitarse a sí mismo el rol de administrador.'
+            ]);
+        }
+
+        if ($this->userModel->update($id, $data)) {
             return $this->response->setStatusCode(200)->setJSON([
                 'status'  => 200,
                 'message' => 'Usuario actualizado correctamente.'
             ]);
-
+        }
 
         return $this->response->setStatusCode(400)->setJSON([
-            'status' => 400,
-            'errors' => $this->userModel->errors()
+            'status'  => 400,
+            'message' => implode(' ', $this->userModel->errors()) ?: 'No se pudo actualizar el usuario.',
+            'errors'  => $this->userModel->errors()
         ]);
     }
-}
 
     //METODO PARA ELIMINAR UN USUARIO
 public function delete($id = null)

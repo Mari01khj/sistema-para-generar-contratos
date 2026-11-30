@@ -52,8 +52,12 @@ class BienesServiciosModel extends Model
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
 
-    public function buscar(string $texto, int $limite = 20): array
+    public function buscar(string $texto, int $limite = 20, string $categoria = ''): array
     {
+        if ($categoria !== '') {
+            $this->where('bienes_servicios.categoria', $categoria);
+        }
+
         return $this->select('bienes_servicios.id, bienes_servicios.nombre, bienes_servicios.precio, '
                 . 'bienes_servicios.categoria, unidades_medida.nombre AS unidad_medida')
             ->join('unidades_medida', 'unidades_medida.id = bienes_servicios.unidad_medida_id', 'left')
@@ -62,5 +66,17 @@ class BienesServiciosModel extends Model
             ->orderBy('bienes_servicios.nombre', 'ASC')
             ->limit($limite)
             ->find();
+    }
+
+    public function categoriasActivas(): array
+    {
+        $filas = $this->distinct()
+            ->select('categoria')
+            ->where('activo', 1)
+            ->where('categoria IS NOT NULL')
+            ->orderBy('categoria', 'ASC')
+            ->findAll();
+
+        return array_column($filas, 'categoria');
     }
 }

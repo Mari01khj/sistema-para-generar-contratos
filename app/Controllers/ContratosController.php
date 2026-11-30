@@ -565,14 +565,16 @@ class ContratosController extends BaseController
             ->setFileName(str_replace('/', '-', $contrato['folio']) . '-final.' . $extension);
     }
 
-    // Solo administrador: regresa un contrato finalizado a "en corrección".
+    // Administrador o usuario con permiso: regresa un contrato finalizado a "en corrección".
     public function reabrir(int $id)
     {
         $contrato = $this->contratoModel->find($id);
 
-        if ((int) session()->get('rol_id') !== 1) {
+        helper('permisos');
+
+        if (! puede('contratos_reabrir')) {
             return redirect()->to(site_url('contratos/' . $id))
-                ->with('error', 'Solo un administrador puede reabrir un contrato.');
+                ->with('error', 'No tiene permiso para reabrir contratos.');
         }
 
         if (! $contrato || $contrato['estado'] !== 'finalizado') {
@@ -586,7 +588,7 @@ class ContratosController extends BaseController
             ->with('mensaje', 'Contrato reabierto: quedó en corrección.');
     }
 
-    // Folio: prefijo/fuente/siglas-consecutivo/año (máximo + 1).
+    // Folio: prefijo/fuente/siglas-consecutivo/año. El consecutivo es por siglas y año.
     private function generarFolio(array $tipoContrato, array $fuenteFinanciamiento): string
     {
         $anio   = date('Y');
@@ -594,15 +596,14 @@ class ContratosController extends BaseController
 
         $folios = $this->contratoModel
             ->withDeleted()
-            ->select('contratos.folio')
-            ->join('tipos_contrato', 'tipos_contrato.id = contratos.tipo_contrato_id')
-            ->where('tipos_contrato.siglas_procedimiento', $siglas)
-            ->like('contratos.folio', '/' . $anio, 'before')
+            ->select('folio')
+            ->like('folio', '/' . $siglas . '-', 'both')
+            ->like('folio', '/' . $anio, 'before')
             ->findAll();
 
         $maximo = 0;
         foreach ($folios as $fila) {
-            if (preg_match('/-(\d+)\/' . $anio . '$/', $fila['folio'], $m)) {
+            if (preg_match('/\/' . preg_quote($siglas, '/') . '-(\d+)\/' . $anio . '$/', $fila['folio'], $m)) {
                 $maximo = max($maximo, (int) $m[1]);
             }
         }

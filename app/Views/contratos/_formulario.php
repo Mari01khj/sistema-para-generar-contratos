@@ -27,7 +27,6 @@ $textoBoton    ??= 'Guardar contrato';
                         <?php endforeach; ?>
                     </select>
                 </div>
-                
                 <div class="form-group col-md-6">
                     <label>Área usuaria / requirente <span class="text-danger">*</span></label>
                     <?php $areaPrevia = old('area_solicitante_id') ?? ($valoresFijos['area_solicitante_id'] ?? null); ?>
@@ -129,6 +128,9 @@ $textoBoton    ??= 'Guardar contrato';
                         </label>
 
                         <?php
+                            // old() gana siempre; si no hay old(), se usa el
+                            // valor ya guardado que venga en $valoresCampos
+                            // (editar.php lo manda, crear.php lo deja vacío).
                             $valorPrevio = old('campos.' . $campo['id']) ?? ($valoresCampos[$campo['id']] ?? '');
                         ?>
 
@@ -165,7 +167,11 @@ $textoBoton    ??= 'Guardar contrato';
         </div>
     <?php endif; ?>
 
-    <!-- aqui se hace el calculo que el usuario ve -->
+    <!-- Partidas: cada renglón es un bien/servicio del contrato (descripción detallada, -->
+    <!-- unidad de medida, cantidad, precio unitario). El importe de cada renglón y los -->
+    <!-- totales se recalculan aquí solo para que el usuario los vea; el servidor vuelve a -->
+    <!-- calcular todo antes de guardar, así que estos números en pantalla no son los que -->
+    <!-- deciden lo que se guarda. -->
     <div class="card shadow mb-4">
         <div class="card-header py-3 d-flex justify-content-between align-items-center">
             <h6 class="m-0 font-weight-bold text-primary">Partidas</h6>
@@ -174,6 +180,13 @@ $textoBoton    ??= 'Guardar contrato';
             </button>
         </div>
         <div class="card-body">
+            <div class="form-group form-inline mb-3">
+                <label for="categoriaPartidas" class="mr-2 font-weight-bold">Categoría de las partidas</label>
+                <select id="categoriaPartidas" class="form-control form-control-sm">
+                    <option value="">Todas las categorías</option>
+                </select>
+                <small class="text-muted ml-2">Las sugerencias se limitan a la categoría elegida.</small>
+            </div>
             <div class="table-responsive">
                 <table class="table table-bordered align-middle" id="tablaPartidas">
                     <thead>
@@ -321,7 +334,7 @@ $textoBoton    ??= 'Guardar contrato';
 
     function ocultarSugerencias() { caja.style.display = 'none'; campoActivo = null; }
 
-    // Coloca la lista debajo del campo o encima .
+    // Coloca la lista debajo del campo (o encima si abajo no cabe).
     function posicionarSugerencias() {
         if (!campoActivo) return;
         var r = campoActivo.getBoundingClientRect();
@@ -396,7 +409,22 @@ $textoBoton    ??= 'Guardar contrato';
     });
     cuerpo.addEventListener('focusout', function () { setTimeout(ocultarSugerencias, 150); });
 
-    // --- salen los biees y servicion es descripcion ---
+    fetch('<?= base_url('bienes-servicios/categorias') ?>', { headers: { 'Accept': 'application/json' } })
+        .then(function (resp) { return resp.json(); })
+        .then(function (categorias) {
+            var select = document.getElementById('categoriaPartidas');
+            categorias.forEach(function (nombre) {
+                var opcion = document.createElement('option');
+                opcion.value = nombre;
+                opcion.textContent = nombre;
+                select.appendChild(opcion);
+            });
+        })
+        .catch(function (error) { console.error('Error cargando categorías:', error); });
+
+    document.getElementById('categoriaPartidas').addEventListener('change', ocultarSugerencias);
+
+    // --- Bienes/Servicios: se buscan en el servidor al escribir en "Descripción" ---
     function prepararAutocompletarBien(fila) {
         var campoDescripcion = fila.querySelector('.campo-descripcion');
         if (!campoDescripcion) return;
@@ -410,7 +438,8 @@ $textoBoton    ??= 'Guardar contrato';
             if (texto.length < 3) { ocultarSugerencias(); return; }
 
             temporizador = setTimeout(function () {
-                fetch('<?= base_url('bienes-servicios/buscar') ?>?q=' + encodeURIComponent(texto), {
+                fetch('<?= base_url('bienes-servicios/buscar') ?>?q=' + encodeURIComponent(texto)
+                    + '&categoria=' + encodeURIComponent(document.getElementById('categoriaPartidas').value), {
                     headers: { 'Accept': 'application/json' }
                 })
                 .then(function (resp) { return resp.json(); })

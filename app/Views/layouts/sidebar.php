@@ -25,8 +25,20 @@
     <!-- Heading -->
     <div class="sidebar-heading">Gestión</div>
 
-    <!-- SECCIÓN EXCLUSIVA DE ADMINISTRADOR -->
-    <?php if ((int) session()->get('rol_id') === 1): ?>
+    <?php
+    helper('permisos');
+    $esAdmin  = (int) session()->get('rol_id') === 1;
+    $opciones = [
+        'catalogo_proveedores' => ['proveedores', 'Proveedores'],
+        'catalogo_areas'       => ['areas', 'Áreas'],
+        'catalogo_tipos'       => ['tipos-contrato', 'Tipos de Contrato'],
+        'catalogo_fuentes'     => ['fuentes-financiamiento', 'Fuentes de Financiamiento'],
+        'catalogo_unidades'    => ['unidades-medida', 'Unidades de Medida'],
+        'catalogo_bienes'      => ['bienes-servicios', 'Bienes y Servicios'],
+    ];
+    $visibles = array_filter($opciones, static fn ($k) => puede($k), ARRAY_FILTER_USE_KEY);
+    ?>
+    <?php if ($esAdmin || $visibles): ?>
         <li class="nav-item">
             <a class="nav-link collapsed" href="#" data-toggle="collapse" data-target="#collapseCatalogos" aria-expanded="true" aria-controls="collapseCatalogos">
                 <i class="fas fa-fw fa-folder"></i>
@@ -34,13 +46,12 @@
             </a>
             <div id="collapseCatalogos" class="collapse" aria-labelledby="headingTwo" data-parent="#accordionSidebar">
                 <div class="bg-white py-2 collapse-inner rounded">
-                    <a class="collapse-item" href="<?= base_url('proveedores') ?>">Proveedores</a>
-                    <a class="collapse-item" href="<?= base_url('areas') ?>">Áreas</a>
-                    <a class="collapse-item" href="<?= base_url('tipos-contrato') ?>">Tipos de Contrato</a>
-                    <a class="collapse-item" href="<?= base_url('fuentes-financiamiento') ?>">Fuentes de Financiamiento</a>
-                    <a class="collapse-item" href="<?= base_url('unidades-medida') ?>">Unidades de Medida</a>
-                    <a class="collapse-item" href="<?= base_url('bienes-servicios') ?>">Bienes y Servicios</a>
-                    <a class="collapse-item" href="<?= base_url('usuarios') ?>">Usuarios</a>
+                    <?php foreach ($visibles as [$ruta, $etiqueta]): ?>
+                        <a class="collapse-item" href="<?= base_url($ruta) ?>"><?= esc($etiqueta) ?></a>
+                    <?php endforeach; ?>
+                    <?php if ($esAdmin): ?>
+                        <a class="collapse-item" href="<?= base_url('usuarios') ?>">Usuarios</a>
+                    <?php endif; ?>
                 </div>
             </div>
         </li>
